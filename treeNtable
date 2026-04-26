@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>3-Sided Dice Probability</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#FEF7ED;--card:#fff;--text:#1C1917;--muted:#A8A29E;--border:#E7E5E4;
+  --shadow:0 2px 14px rgba(28,25,23,.07);
+  --die1:#E11D48;--die2:#2563EB;
+  --v1:#F43F5E;--v2:#8B5CF6;--v3:#10B981;
+  --v1t:#FFF1F2;--v2t:#F5F3FF;--v3t:#ECFDF5;
+  --cellbg:#F5F5F4;--treeDim:#D6D3D1;--treeBg:#FAFAF9;--progBg:#E7E5E4;
+}
+html.dark{
+  --bg:#1C1917;--card:#292524;--text:#F5F5F4;--muted:#78716C;--border:#44403C;
+  --shadow:0 2px 14px rgba(0,0,0,.25);
+  --die1:#FB7185;--die2:#60A5FA;
+  --v1:#FB7185;--v2:#A78BFA;--v3:#34D399;
+  --v1t:#3B1525;--v2t:#2E1F47;--v3t:#0D2E20;
+  --cellbg:#1C1917;--treeDim:#44403C;--treeBg:#292524;--progBg:#44403C;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Nunito',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;-webkit-tap-highlight-color:transparent}
+.app{max-width:540px;margin:0 auto;padding:16px 14px 40px}
+
+/* Header */
+header{text-align:center;margin-bottom:18px}
+header h1{font-family:'Fredoka',sans-serif;font-size:1.5rem;font-weight:700;color:var(--v1);letter-spacing:-.3px}
+header p{font-size:.78rem;color:var(--muted);margin-top:2px;font-weight:600}
+
+/* Dice Area */
+.dice-row{display:flex;align-items:center;justify-content:center;gap:18px;margin-bottom:14px;flex-wrap:wrap}
+.die-unit{display:flex;flex-direction:column;align-items:center;gap:4px}
+.die-label{font-size:.7rem;font-weight:800;text-transform:uppercase;letter-spacing:1px}
+.die-label.d1{color:var(--die1)}.die-label.d2{color:var(--die2)}
+.die-container{width:72px;height:66px;position:relative;filter:drop-shadow(0 3px 6px rgba(0,0,0,.12))}
+.die-container.rolling .die-svg{animation:wobble .12s ease-in-out infinite alternate}
+.die-container.landed .die-svg{animation:land .35s ease-out}
+.die-svg{width:100%;height:100%;transition:transform .2s}
+.die-svg text{font-family:'Fredoka',sans-serif;dominant-baseline:auto}
+@keyframes wobble{from{transform:rotate(-14deg) scale(1.06)}to{transform:rotate(14deg) scale(.94)}}
+@keyframes land{0%{transform:scale(1.25) rotate(-4deg)}55%{transform:scale(.92)}100%{transform:scale(1)}}
+
+/* Buttons */
+.btn-row{display:flex;justify-content:center;gap:10px;margin-bottom:16px}
+.roll-btn{
+  font-family:'Fredoka',sans-serif;font-size:1.05rem;font-weight:600;
+  background:var(--v1);color:#fff;border:none;border-radius:12px;
+  padding:10px 32px;cursor:pointer;letter-spacing:.5px;
+  box-shadow:0 4px 14px rgba(244,63,94,.25);transition:all .2s;
+}
+.roll-btn:hover{transform:translateY(-1px);box-shadow:0 6px 20px rgba(244,63,94,.3)}
+.roll-btn:active{transform:translateY(0)}
+.roll-btn:disabled{opacity:.45;cursor:not-allowed;transform:none}
+.reset-btn{
+  font-family:'Nunito',sans-serif;font-size:.78rem;font-weight:700;
+  background:transparent;color:var(--muted);border:1.5px solid var(--border);
+  border-radius:10px;padding:8px 16px;cursor:pointer;transition:all .15s;
+}
+.reset-btn:hover{color:var(--v1);border-color:var(--v1)}
+
+/* Progress */
+.progress-area{margin-bottom:14px;text-align:center}
+.progress-bar{height:7px;background:var(--progBg);border-radius:4px;overflow:hidden;margin-bottom:5px}
+.progress-fill{height:100%;width:0%;border-radius:4px;background:linear-gradient(90deg,var(--v1),var(--v2),var(--v3));transition:width .5s ease-out}
+.progress-text{font-size:.75rem;font-weight:700;color:var(--muted)}
+.progress-text b{color:var(--text)}
+
+/* Message */
+.message{
+  text-align:center;font-size:.82rem;font-weight:700;min-height:24px;
+  margin-bottom:18px;padding:6px 10px;border-radius:8px;transition:all .3s;
+}
+.message.rolling{color:var(--muted)}
+.message.phase1{color:var(--die1)}
+.message.found{color:var(--v3);background:var(--v3t)}
+.message.dup{color:var(--v2);background:var(--v2t)}
+.message.done{color:var(--v1);background:var(--v1t);font-size:.9rem}
+.message.idle{color:var(--muted)}
+
+/* Section Card */
+.section{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:16px;margin-bottom:16px;box-shadow:var(--shadow)}
+.section-title{font-family:'Fredoka',sans-serif;font-size:.85rem;font-weight:600;color:var(--muted);margin-bottom:12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.section-subtitle{font-size:.68rem;color:var(--muted);font-family:'Nunito',sans-serif;font-weight:600}
+
+/* Sample Table */
+.table-wrap{overflow-x:auto}
+.sample-table{width:100%;border-collapse:collapse;table-layout:fixed}
+.sample-table th,.sample-table td{
+  text-align:center;padding:10px 4px;font-size:.82rem;font-weight:700;
+  border:1.5px solid var(--border);min-width:56px;
+}
+.sample-table th{background:var(--card);color:var(--muted)}
+.corner-cell{
+  position:relative;
+  background:linear-gradient(to top right,var(--card) 48.5%,var(--border) 48.5%,var(--border) 51.5%,var(--card) 51.5%) !important;
+  min-height:44px;
+}
+.corner-cell .lb-d1{position:absolute;bottom:3px;left:5px;font-size:.6rem;color:var(--die1);font-weight:800}
+.corner-cell .lb-d2{position:absolute;top:3px;right:5px;font-size:.6rem;color:var(--die2);font-weight:800}
+.col-hdr{color:var(--die2) !important;font-weight:800 !important}
+.row-hdr{color:var(--die1) !important;font-weight:800 !important;width:42px}
+.cell{background:var(--cellbg);color:var(--muted);font-family:'Nunito',sans-serif;transition:all .3s;position:relative}
+.cell.discovered{background:var(--card);color:var(--text)}
+.cell.discovered.v1{border-left:3px solid var(--v1)}.cell.discovered.v2{border-left:3px solid var(--v2)}.cell.discovered.v3{border-left:3px solid var(--v3)}
+.cell.pop{animation:cellPop .4s ease-out}
+.cell.shake{animation:cellShake .35s ease}
+@keyframes cellPop{0%{transform:scale(.4);opacity:0}60%{transform:scale(1.12)}100%{transform:scale(1);opacity:1}}
+@keyframes cellShake{0%,100%{transform:translateX(0)}25%{transform:translateX(-3px)}75%{transform:translateX(3px)}}
+
+/* Row active highlight */
+.sample-table tr.row-active .row-hdr{color:#fff !important;transition:background .3s}
+.sample-table tr[data-row="1"].row-active .row-hdr{background:var(--v1)}
+.sample-table tr[data-row="2"].row-active .row-hdr{background:var(--v2)}
+.sample-table tr[data-row="3"].row-active .row-hdr{background:var(--v3)}
+.sample-table tr.row-active .cell:not(.discovered){background:color-mix(in srgb,var(--cellbg) 70%,var(--v1) 30%)}
+.sample-table tr[data-row="2"].row-active .cell:not(.discovered){background:color-mix(in srgb,var(--cellbg) 70%,var(--v2) 30%)}
+.sample-table tr[data-row="3"].row-active .cell:not(.discovered){background:color-mix(in srgb,var(--cellbg) 70%,var(--v3) 30%)}
+
+/* Tree Canvas */
+#treeCanvas{width:100%;height:280px;display:block}
+
+/* Completion overlay */
+.complete-banner{
+  display:none;background:var(--card);border:2px solid var(--v3);border-radius:14px;
+  padding:18px;text-align:center;margin-bottom:16px;box-shadow:0 4px 20px rgba(16,185,129,.15);
+}
+.complete-banner.show{display:block;animation:bannerIn .5s ease-out}
+.complete-banner h2{font-family:'Fredoka',sans-serif;font-size:1.2rem;color:var(--v3);margin-bottom:6px}
+.complete-banner p{font-size:.82rem;color:var(--text);line-height:1.5}
+.complete-banner .math{font-family:'Fredoka',sans-serif;font-size:1rem;color:var(--v2);margin:8px 0}
+@keyframes bannerIn{from{opacity:0;transform:translateY(-10px)}to{opacity:1;transform:translateY(0)}}
+
+/* Last roll display */
+.last-roll{text-align:center;font-size:.78rem;font-weight:700;color:var(--muted);min-height:20px;margin-bottom:4px}
+.last-roll span{color:var(--text)}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>&#x1F3B2; 3-Sided Dice Probability</h1>
+    <p>Roll two 3-sided dice &amp; discover every outcome!</p>
+  </header>
+
+  <div class="dice-row">
+    <div class="die-unit">
+      <div class="die-label d1">Die 1</div>
+      <div class="die-container" id="die1Box">
+        <svg class="die-svg" viewBox="0 0 80 70">
+          <polygon points="40,3 3,67 77,67" fill="var(--die1)"/>
+          <text id="die1Val" x="40" y="56" text-anchor="middle" fill="#fff" font-size="26" font-weight="700">?</text>
+        </svg>
+      </div>
+    </div>
+    <div class="die-unit">
+      <div class="die-label d2">Die 2</div>
+      <div class="die-container" id="die2Box">
+        <svg class="die-svg" viewBox="0 0 80 70">
+          <polygon points="40,3 3,67 77,67" fill="var(--die2)"/>
+          <text id="die2Val" x="40" y="56" text-anchor="middle" fill="#fff" font-size="26" font-weight="700">?</text>
+        </svg>
+      </div>
+    </div>
+  </div>
+
+  <div class="btn-row">
+    <button class="roll-btn" id="rollBtn">ROLL!</button>
+    <button class="reset-btn" id="resetBtn">Reset</button>
+  </div>
+
+  <div class="progress-area">
+    <div class="progress-bar"><div class="progress-fill" id="progFill"></div></div>
+    <div class="progress-text"><b id="progCount">0</b> / 9 outcomes discovered &nbsp;·&nbsp; Rolls: <b id="rollCount">0</b></div>
+  </div>
+
+  <div class="message idle" id="msg">Roll the dice to discover all 9 outcomes!</div>
+
+  <div id="completeBanner" class="complete-banner">
+    <h2>&#x1F389; Sample Space Complete!</h2>
+    <div class="math">3 &times; 3 = 9 equally likely outcomes</div>
+    <p>You found all 9 outcomes in <b id="finalRolls">0</b> rolls.<br>Each outcome has probability <b>1/9</b>.</p>
+  </div>
+
+  <div class="section">
+    <div class="section-title">Sample Space Table <span class="section-subtitle">Ordered pairs (Die 1, Die 2)</span></div>
+    <div class="table-wrap">
+      <table class="sample-table">
+        <tr>
+          <td class="corner-cell"><span class="lb-d1">Die 1 ↓</span><span class="lb-d2">Die 2 →</span></td>
+          <th class="col-hdr">1</th><th class="col-hdr">2</th><th class="col-hdr">3</th>
+        </tr>
+        <tr data-row="1">
+          <th class="row-hdr">1</th>
+          <td class="cell" id="c11">?</td><td class="cell" id="c12">?</td><td class="cell" id="c13">?</td>
+        </tr>
+        <tr data-row="2">
+          <th class="row-hdr">2</th>
+          <td class="cell" id="c21">?</td><td class="cell" id="c22">?</td><td class="cell" id="c23">?</td>
+        </tr>
+        <tr data-row="3">
+          <th class="row-hdr">3</th>
+          <td class="cell" id="c31">?</td><td class="cell" id="c32">?</td><td class="cell" id="c33">?</td>
+        </tr>
+      </table>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">Tree Diagram <span class="section-subtitle">Start → Die 1 → Die 2 → Outcome</span></div>
+    <canvas id="treeCanvas"></canvas>
+  </div>
+</div>
+
+<script>
+/* Dark mode */
+if(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.classList.add('dark');
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change',e=>{e.matches?document.documentElement.classList.add('dark'):document.documentElement.classList.remove('dark')});
+
+/* State */
+let isRolling=false;
+const discovered={};
+let discoveredCount=0;
+let totalRolls=0;
+let currentResult=null;
+let animStage=0; // 0=idle,1=die1 landed,2=both landed
+
+/* DOM */
+const die1Box=document.getElementById('die1Box');
+const die2Box=document.getElementById('die2Box');
+const die1Val=document.getElementById('die1Val');
+const die2Val=document.getElementById('die2Val');
+const rollBtn=document.getElementById('rollBtn');
+const resetBtn=document.getElementById('resetBtn');
+const progFill=document.getElementById('progFill');
+const progCount=document.getElementById('progCount');
+const rollCountEl=document.getElementById('rollCount');
+const msg=document.getElementById('msg');
+const treeCanvas=document.getElementById('treeCanvas');
+const completeBanner=document.getElementById('completeBanner');
+const finalRollsEl=document.getElementById('finalRolls');
+
+function css(v){return getComputedStyle(document.documentElement).getPropertyValue(v).trim()}
+function wait(ms){return new Promise(r=>setTimeout(r,ms))}
+function rand3(){return Math.floor(Math.random()*3)+1}
+
+/* Cycle dice display rapidly */
+function cycleDie(textEl){
+  let v=0;
+  const id=setInterval(()=>{v=v%3+1;textEl.textContent=v},75);
+  return ()=>clearInterval(id);
+}
+
+/* Show message */
+function setMsg(text,cls){
+  msg.className='message '+cls;
+  msg.textContent=text;
+}
+
+/* Update progress */
+function updateProgress(){
+  progCount.textContent=discoveredCount;
+  rollCountEl.textContent=totalRolls;
+  progFill.style.width=(discoveredCount/9*100)+'%';
+}
+
+/* Reveal table cell */
+function revealCell(d1,d2,isNew){
+  const cell=document.getElementById('c'+d1+d2);
+  if(isNew){
+    cell.textContent='('+d1+', '+d2+')';
+    cell.classList.add('discovered','v'+d1,'pop');
+    setTimeout(()=>cell.classList.remove('pop'),450);
+  }else{
+    cell.classList.add('shake');
+    setTimeout(()=>cell.classList.remove('shake'),400);
+  }
+}
+
+/* Highlight table row */
+function highlightRow(d1){
+  document.querySelectorAll('.sample-table tr').forEach(r=>r.classList.remove('row-active'));
+  const row=document.querySelector('tr[data-row="'+d1+'"]');
+  if(row)row.classList.add('row-active');
+}
+function clearRowHighlight(){
+  document.querySelectorAll('.sample-table tr').forEach(r=>r.classList.remove('row-active'));
+}
+
+/* ---- ROLL ---- */
+async function roll(){
+  if(isRolling)return;
+  isRolling=true;
+  rollBtn.disabled=true;
+
+  const d1=rand3(),d2=rand3();
+  currentResult={d1,d2};
+  animStage=0;
+
+  // Start both cycling
+  die1Box.classList.add('rolling');
+  die2Box.classList.add('rolling');
+  const stop1=cycleDie(die1Val);
+  const stop2=cycleDie(die2Val);
+  setMsg('Rolling...','rolling');
+
+  // Phase 1: Die 1 lands
+  await wait(800);
+  stop1();
+  die1Box.classList.remove('rolling');
+  die1Box.classList.add('landed');
+  die1Val.textContent=d1;
+  animStage=1;
+  drawTree();
+  highlightRow(d1);
+  setMsg('Die 1 = '+d1+', rolling Die 2...','phase1');
+
+  // Phase 2: Die 2 lands
+  await wait(550);
+  stop2();
+  die2Box.classList.remove('rolling');
+  die2Box.classList.add('landed');
+  die2Val.textContent=d2;
+  animStage=2;
+  totalRolls++;
+
+  const key=d1+','+d2;
+  const isNew=!discovered[key];
+  if(isNew){discovered[key]=true;discoveredCount++;}
+
+  drawTree();
+  revealCell(d1,d2,isNew);
+  updateProgress();
+
+  if(discoveredCount===9){
+    setMsg('All 9 outcomes discovered!','done');
+    finalRollsEl.textContent=totalRolls;
+    completeBanner.classList.add('show');
+  }else if(isNew){
+    setMsg('New outcome ('+d1+', '+d2+') discovered!','found');
+  }else{
+    setMsg('('+d1+', '+d2+') already found — keep rolling!','dup');
+  }
+
+  // Cooldown
+  await wait(600);
+  die1Box.classList.remove('landed');
+  die2Box.classList.remove('landed');
+  clearRowHighlight();
+  isRolling=false;
+  rollBtn.disabled=false;
+}
+
+rollBtn.addEventListener('click',roll);
+
+/* ---- RESET ---- */
+resetBtn.addEventListener('click',()=>{
+  if(isRolling)return;
+  Object.keys(discovered).forEach(k=>delete discovered[k]);
+  discoveredCount=0;totalRolls=0;
+  currentResult=null;animStage=0;
+  die1Val.textContent='?';die2Val.textContent='?';
+  updateProgress();
+  setMsg('Roll the dice to discover all 9 outcomes!','idle');
+  completeBanner.classList.remove('show');
+  // Reset table
+  for(let r=1;r<=3;r++)for(let c=1;c<=3;c++){
+    const cell=document.getElementById('c'+r+c);
+    cell.textContent='?';
+    cell.className='cell';
+  }
+  drawTree();
+});
+
+/* ---- TREE DIAGRAM (Canvas) ---- */
+function drawTree(){
+  const dpr=window.devicePixelRatio||1;
+  const rect=treeCanvas.getBoundingClientRect();
+  treeCanvas.width=rect.width*dpr;
+  treeCanvas.height=rect.height*dpr;
+  const ctx=treeCanvas.getContext('2d');
+  ctx.scale(dpr,dpr);
+  const w=rect.width,h=rect.height;
+  ctx.clearRect(0,0,w,h);
+
+  const dim=css('--treeDim'),nodeBg=css('--treeBg'),
+        txt=css('--text'),mut=css('--muted'),
+        vc=[null,css('--v1'),css('--v2'),css('--v3')],
+        dc1=css('--die1'),dc2=css('--die2');
+
+  // Layout
+  const nr=Math.min(17,w/28);
+  const snr=nr*.82;
+  const rootY=nr+10;
+  const l1Y=h*.30;
+  const l2Y=h*.58;
+  const pairY=h*.77;
+  const gc=[w*.17,w*.5,w*.83];
+  const ls=Math.min(w*.1,38);
+
+  const root={x:w/2,y:rootY};
+  const l1=gc.map((x,i)=>({x,y:l1Y,v:i+1}));
+  const l2=[];
+  for(let g=0;g<3;g++)for(let j=0;j<3;j++)
+    l2.push({x:gc[g]+(j-1)*ls,y:l2Y,d1:g+1,d2:j+1});
+
+  const isAnimD1=v=>currentResult&&animStage>=1&&currentResult.d1===v;
+  const isAnimFull=(a,b)=>currentResult&&animStage>=2&&currentResult.d1===a&&currentResult.d2===b;
+  const disc=(a,b)=>!!discovered[a+','+b];
+  const anyDisc=v=>[1,2,3].some(d2=>disc(v,d2));
+
+  function line(x1,y1,x2,y2,color,lw){
+    ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);
+    ctx.strokeStyle=color;ctx.lineWidth=lw;ctx.stroke();
+  }
+  function circle(x,y,r,fill,stroke,sw){
+    ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);
+    ctx.fillStyle=fill;ctx.fill();
+    if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=sw||1.5;ctx.stroke();}
+  }
+  function label(x,y,text,size,color,bold){
+    ctx.font=(bold?'700 ':'600 ')+size+'px Nunito, sans-serif';
+    ctx.fillStyle=color;ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText(text,x,y);ctx.textBaseline='alphabetic';
+  }
+
+  // Edges: root → l1
+  l1.forEach((n,i)=>{
+    const v=i+1;
+    const act=isAnimD1(v);
+    const has=anyDisc(v);
+    const c=act?vc[v]:has?vc[v]+'70':dim;
+    const lw=act?3.5:has?2:1.2;
+    line(root.x,root.y+nr,n.x,n.y-nr,c,lw);
+  });
+
+  // Edges: l1 → l2
+  l2.forEach(leaf=>{
+    const p=l1[leaf.d1-1];
+    const act=isAnimFull(leaf.d1,leaf.d2);
+    const d=disc(leaf.d1,leaf.d2);
+    const c=act?vc[leaf.d1]:d?vc[leaf.d1]+'55':dim;
+    const lw=act?3.5:d?1.8:1;
+    line(p.x,p.y+nr,leaf.x,leaf.y-snr,c,lw);
+  });
+
+  // Root node
+  circle(root.x,root.y,nr,nodeBg,dim,1.5);
+  label(root.x,root.y,'Start',Math.max(8,nr*.56),txt,false);
+
+  // Level 1 nodes
+  l1.forEach((n,i)=>{
+    const v=i+1;
+    const act=isAnimD1(v);
+    const bg=act?vc[v]:nodeBg;
+    const fg=act?'#fff':txt;
+    const brd=act?vc[v]:anyDisc(v)?vc[v]+'90':dim;
+    circle(n.x,n.y,nr,bg,brd,act?2.5:1.5);
+    label(n.x,n.y,String(v),Math.max(11,nr*.85),fg,true);
+  });
+
+  // Level 2 nodes
+  l2.forEach(leaf=>{
+    const act=isAnimFull(leaf.d1,leaf.d2);
+    const d=disc(leaf.d1,leaf.d2);
+    const bg=act?vc[leaf.d1]:d?vc[leaf.d1]+'22':nodeBg;
+    const fg=act?'#fff':txt;
+    const brd=act?vc[leaf.d1]:d?vc[leaf.d1]+'70':dim;
+    circle(leaf.x,leaf.y,snr,bg,brd,act?2.5:1.2);
+    label(leaf.x,leaf.y,String(leaf.d2),Math.max(9,snr*.82),fg,true);
+
+    // Pair label
+    const fs=Math.max(8,snr*.68);
+    ctx.font='700 '+fs+'px Nunito, sans-serif';
+    ctx.textAlign='center';
+    if(d||act){
+      ctx.fillStyle=act?vc[leaf.d1]:mut;
+      ctx.fillText('('+leaf.d1+','+leaf.d2+')',leaf.x,pairY);
+    }else{
+      ctx.fillStyle=dim;
+      ctx.fillText('?',leaf.x,pairY);
+    }
+  });
+
+  // Level labels on right
+  const lfs=Math.max(8,nr*.48);
+  ctx.font='italic 700 '+lfs+'px Nunito, sans-serif';
+  ctx.textAlign='right';
+
+  // Only show if enough room
+  if(w>300){
+    ctx.fillStyle=dc1+'BB';
+    ctx.fillText('Die 1',w-6,l1Y+4);
+    ctx.fillStyle=dc2+'BB';
+    ctx.fillText('Die 2',w-6,l2Y+4);
+    ctx.fillStyle=mut;
+    ctx.fillText('Outcome',w-6,pairY+2);
+  }
+}
+
+/* Resize */
+let resizeTimer;
+window.addEventListener('resize',()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(drawTree,80)});
+
+/* Theme change */
+const mql=window.matchMedia('(prefers-color-scheme: dark)');
+mql.addEventListener('change',()=>setTimeout(drawTree,50));
+
+/* Init */
+drawTree();
+</script>
+</body>
+</html>
